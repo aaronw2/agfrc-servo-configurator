@@ -39,6 +39,9 @@ dongle, see the community catalog page
 (approximate prices; not affiliated with AGFRC or Amazon —
 [source](agfrc_servos.html)).
 
+[Live programmer](https://denes.kelenyi.com/experiments/agfrc_servo/index.html)
+[Servo list](https://denes.kelenyi.com/experiments/agfrc_servo/agfrc_servos.html)
+
 ## Quickstart
 
 ### WebHID app (recommended, no installation)

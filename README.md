@@ -1,9 +1,16 @@
 # AGFRC V3 Servo Configurator
 
 An independent, open-source configurator for the **AGFRC V3 USB servo-programmer
-dongle** and its programmable servos. The USB/HID protocol was reverse-engineered
-from the official Windows application and verified live against real hardware
-(see [`PROTOCOL.md`](PROTOCOL.md) for the full protocol documentation).
+dongle** and its programmable servos. The protocol comes from USB traffic and
+from analysis of the official Windows application. [`PROTOCOL.md`](PROTOCOL.md)
+documents it and marks what has been checked on real hardware.
+
+> **If you wrote to a B53DHS with an earlier version of this tool, check it.**
+> Those versions sent incomplete frames that, by the protocol, erase part of the
+> config on every write (overload protection, flags, gain copies) and reset neutral
+> on the B44BLS2. This has not been confirmed on a servo. Reading the
+> servo now shows a warning if a B53DHS was affected. See
+> [the corrections](PROTOCOL.md#10-corrections-to-earlier-versions-of-this-document).
 
 Two front-ends are included — pick whichever fits:
 
@@ -16,22 +23,23 @@ Two front-ends are included — pick whichever fits:
 
 ## Supported servos
 
-| Model | Status | Programmable via this tool |
+Servos are recognised by series; the model name is read from the servo.
+
+| Series | Known servo | Status |
 |---|---|---|
-| **B44BLS2** | Full support, verified on hardware | Travel R/L, neutral, damping, sensitivity, PWM power, soft start, overload protection (3 levels), Lose-PPM, inversion |
-| **B53DHS** | Read/write verified on hardware | Travel R/L, neutral, damping, sensitivity, PWM power, soft start, servo name |
+| **850** | B53DHS, A73CHLW2 | A73CHLW2: reading verified, and changing the sensitivity and back. B53DHS: basic settings seen on hardware; the full-length write and the other settings are untested |
+| **851** | B44BLS2 | Basic settings verified on hardware; the full-length write and the other settings are untested |
+| **855**, **438** | | From the official application only, untested |
 
-Notes on the B53DHS:
+All series have PWM power and inversion. The 850, 851 and 438 add travel, neutral,
+damping, sensitivity (read-only on the 438), soft start, three-level overload
+protection, lose-PPM action, radio mode, minimum power and system amplification.
+The 850 also has the servo name, the 855 a protection time, and some 851 servos
+temperature and current limits. `agfrc.py params` lists what yours accepts.
 
-- Auto-detected by its ID bytes; the UI hides unsupported controls automatically.
-- Overload protection / Lose-PPM / inversion / radio modes are **not programmable
-  on this model — even the official app never writes them** (proven by diffing
-  USB captures while changing them; the write frames are byte-identical).
-- After a write the servo answers reads with zeros for up to ~20 s while it
-  commits flash. Disconnect/Connect and read again — this is normal.
-- Other models with the same dongle will likely identify as unknown and fall
-  back to the B44BLS2 layout — read first and compare with the official app
-  before writing.
+- After a write a B53DHS answers with zeros for up to 20 s while it saves. The
+  tool waits for it.
+- A servo with an unrecognised ID is never read as settings or written.
 
 For a broader list of AGFRC servos that are programmable with the AGF-SPV3
 dongle, see the community catalog page
@@ -70,33 +78,65 @@ Open http://localhost:8092/ (redirects to `backend.html`).
 ### CLI (Linux, stdlib only)
 
 ```
-python3 agfrc.py read                  # print all parameters + raw block
-python3 agfrc.py set damping 160       # read-modify-write one parameter
-python3 agfrc.py raw <hex>             # write a full raw block
+python3 agfrc.py read                       # all settings and the raw config
+python3 agfrc.py backup before.svo          # do this first
+python3 agfrc.py set damping 160 pwm 80     # change settings
+python3 agfrc.py restore before.svo         # put the backup back
+python3 agfrc.py show before.svo            # look inside a file, no dongle needed
 ```
 
-## Firmware upload
+Run `python3 agfrc.py` for the rest: `params`, `raw`, `defaults`, `signal`.
+Backups use the official application's `.svo` format.
 
-Both UIs can upload a `.sfw` firmware image through the servo's bootloader.
-The bootloader handshake is verified; the erase/flash path is implemented but
-untested. **Flashing a `.sfw` that does not match the exact servo model will
-brick the servo.** No firmware files are included in this repository.
+### Linux permissions
+
+The dongle's `/dev/hidrawN` belongs to root. Give the logged-in desktop user access:
+
+```
+echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="0471", ATTRS{idProduct}=="13aa", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-agfrc-dongle.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=hidraw
+```
+
+### ESP32, no dongle
+
+`esp32/AgfrcServo` is an Arduino library (ESP32 core 3.0 or later) that reads and
+writes settings directly over the servo's signal wire. Wiring is in the example
+`AgfrcConsole`, the protocol in [section 11](PROTOCOL.md#11-the-signal-wire-without-the-dongle-fw).
+It works against SA73 firmware in an emulator and has not been tried on a real servo.
+
+## Coast on lost signal: non-standard firmware only
+
+The 851 setting *Lose PPM Protection* has an extra choice, **Coast (non-standard
+firmware only)**, which switches the motor off when the signal is lost. **AGFRC's
+own firmware does not support it** and brakes instead, the same as *Release*. It
+needs non-standard servo firmware; this repository does not include any firmware.
+
+## Tests
+
+```
+python3 -m unittest discover -s tests
+```
+
+They run against a simulated dongle. With Node installed they also check that the
+browser version sends exactly the same bytes as the Python one. With `sdcc`, `g++`
+and `make` they also build the open firmware and run it in an 8051 emulator.
 
 ## Safety notes
 
 - Only one client may use the dongle at a time (backend, WebHID app, official
   app, or CLI) — close the others first.
-- Unknown/preserved bytes in a model's parameter page are carried over
-  untouched on write; the tools never synthesize them.
-- Writing parameters is read-modify-write against the live servo. If in doubt,
-  save the raw block first (`agfrc.py read` prints it).
+- Every write reads the full config, changes only the settings you changed, writes
+  it back and checks the result. Unknown bytes are kept.
+- Writes are permanent. Save a backup first.
 
 ## Disclaimer
 
 AGFRC is a trademark of its owner. This is an independent, unofficial project
 created for interoperability; it is not affiliated with or endorsed by AGFRC.
-No AGFRC software, firmware, or decompiled material is distributed here —
-the protocol was documented from observed USB traffic. Use at your own risk.
+No AGFRC software, firmware, or decompiled code is distributed here; the protocol
+was documented from observed USB traffic and analysis of the official
+application. Use at your own risk.
 
 ## License
 

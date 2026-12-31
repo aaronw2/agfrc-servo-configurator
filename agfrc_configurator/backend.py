@@ -8,10 +8,12 @@ JSON messages from the browser:
   {"cmd": "connect"}                  -> {"ok": true, "params": {...}}
   {"cmd": "read"}                     -> {"ok": true, "params": {...}}
   {"cmd": "write", "params": {...}}   -> {"ok": true, "params": {...}}
-  {"cmd": "fw_upload", "data": b64}   -> progress: {"cmd": "fw_progress", ...}
-                                       done: {"ok": true, "boot_version": ...}
+                                       (send only the settings to change)
+  {"cmd": "backup"}                   -> {"ok": true, "name": ..., "data": b64}
+  {"cmd": "restore", "data": b64}     -> {"ok": true, "params": {...}}
   {"cmd": "disconnect"}               -> {"ok": true}
 Errors: {"ok": false, "error": "..."}
+"params" is AgfrcDevice.describe(): values, their schema, and servo details.
 
 Usage: venv/bin/python backend.py
 """
@@ -24,7 +26,7 @@ import traceback
 
 from websocket_server import WebsocketServer
 
-from agfrc import AgfrcDevice, AgfrcError, MODEL_B53DHS, params_to_block, params_to_page1
+from agfrc import AgfrcDevice, AgfrcError, save_svo
 
 PORT = 8093
 
@@ -56,31 +58,31 @@ class Backend:
     def write(self, params):
         with self.lock:
             self._require()
-            current = self.dev.read_params()
-            if self.dev.model == MODEL_B53DHS:
-                page1 = params_to_page1(bytes.fromhex(current["block"]), params)
-                name = params.get("name", params.get("servo_name"))
-                self.dev.write_params(page1, name=name)
-            else:
-                block = params_to_block(bytes.fromhex(current["block"]), params)
-                if not self.dev.write_params(block):
-                    raise AgfrcError("write was not acknowledged by the servo")
-            return {"ok": True, "params": self.dev.read_params()}
+            return {"ok": True, "params": self.dev.write_params(params)}
 
-    def fw_upload(self, name, data_b64, progress_cb=None):
-        try:
-            fw = base64.b64decode(data_b64, validate=True)
-        except (binascii.Error, ValueError):
-            raise AgfrcError("corrupt firmware data received from the browser")
-        if not fw or len(fw) > 256 * 1024:
-            raise AgfrcError(f"implausible .sfw size: {len(fw)} bytes")
+    def backup(self):
         with self.lock:
             self._require()
-            boot_ver = self.dev.upload_firmware(fw, progress_cb)
-        return {"ok": True, "boot_version": boot_ver, "bytes": len(fw)}
+            cfg = self.dev.read_config()
+            name = self.dev.firmware_and_name(cfg)[1] or "servo"
+            return {"ok": True, "name": f"{name}.svo",
+                    "data": base64.b64encode(save_svo(self.dev.family, cfg)).decode()}
+
+    def restore(self, data_b64):
+        data = self._decode(data_b64)
+        with self.lock:
+            self._require()
+            return {"ok": True, "params": self.dev.describe(self.dev.restore(data))}
+
+    @staticmethod
+    def _decode(data_b64):
+        try:
+            return base64.b64decode(data_b64, validate=True)
+        except (binascii.Error, ValueError, TypeError):
+            raise AgfrcError("corrupt file data received from the browser")
 
     def _require(self):
-        if self.dev is None or self.dev.fd is None:
+        if self.dev is None or not self.dev.is_open:
             raise AgfrcError("not connected — press Connect first")
 
 
@@ -98,11 +100,10 @@ def on_message(client, server, message):
             result = backend.read()
         elif cmd == "write":
             result = backend.write(msg.get("params", {}))
-        elif cmd == "fw_upload":
-            def progress(sent, total):
-                server.send_message(client, json.dumps(
-                    {"ok": True, "cmd": "fw_progress", "sent": sent, "total": total}))
-            result = backend.fw_upload(msg.get("name", ""), msg.get("data", ""), progress)
+        elif cmd == "backup":
+            result = backend.backup()
+        elif cmd == "restore":
+            result = backend.restore(msg.get("data", ""))
         elif cmd == "disconnect":
             result = backend.disconnect()
         else:

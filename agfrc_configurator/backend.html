@@ -69,73 +69,31 @@
     <span id="status">disconnected</span>
   </div>
 
-  <fieldset id="controls" disabled>
+  <p class="warn" id="warnings" style="display:none"></p>
+
+  <fieldset id="motion" disabled>
     <legend>Parameters</legend>
-    <div class="row"><label>Travel Range R</label>
-      <input type="range" id="travel_r" min="0" max="255">
-      <input type="number" id="travel_r_n" min="0" max="255"><span class="unit"></span></div>
-    <div class="row"><label>Travel Range L</label>
-      <input type="range" id="travel_l" min="0" max="255">
-      <input type="number" id="travel_l_n" min="0" max="255"><span class="unit"></span></div>
-    <div class="row"><label>Damping Factor</label>
-      <input type="range" id="damping" min="0" max="255">
-      <input type="number" id="damping_n" min="0" max="255"><span class="unit"></span></div>
-    <div class="row"><label>Sensitivity</label>
-      <input type="range" id="sensitivity" min="0" max="255">
-      <input type="number" id="sensitivity_n" min="0" max="255"><span class="unit"></span></div>
-    <div class="row"><label>PWM Power</label>
-      <input type="range" id="pwm" min="0" max="100" step="0.1">
-      <input type="number" id="pwm_n" min="0" max="100" step="0.1"><span class="unit">%</span></div>
-    <div class="row"><label>Soft Start Level</label>
-      <input type="range" id="soft_start" min="0" max="16">
-      <input type="number" id="soft_start_n" min="0" max="16"><span class="unit"></span></div>
-    <div class="row" id="neutralRow" style="display:none"><label>Neutral</label>
-      <input type="range" id="neutral" min="-128" max="127">
-      <input type="number" id="neutral_n" min="-128" max="127"><span class="unit"></span></div>
-    <div class="row" id="nameRow" style="display:none"><label>Servo Name</label>
-      <input type="text" id="servo_name" maxlength="6"><span class="unit"></span></div>
-    <p class="warn" id="b53note" style="display:none">Overload Protection, Lose PPM,
-      Inversion and radio modes are not programmable on this model (ignored by official app).</p>
   </fieldset>
 
-  <fieldset id="olp" disabled>
-    <legend>Overload Protection</legend>
-    <div class="row"><label>Level 1</label>
-      time <input type="number" id="olp1_time" min="0" max="19.6" step="0.1"><span class="unit">s</span>
-      duty <input type="range" id="olp1_pct" min="0" max="100" step="0.1">
-      <input type="number" id="olp1_pct_n" min="0" max="100" step="0.1"><span class="unit">%</span></div>
-    <div class="row"><label>Level 2</label>
-      time <input type="number" id="olp2_time" min="0" max="19.6" step="0.1"><span class="unit">s</span>
-      duty <input type="range" id="olp2_pct" min="0" max="100" step="0.1">
-      <input type="number" id="olp2_pct_n" min="0" max="100" step="0.1"><span class="unit">%</span></div>
-    <div class="row"><label>Level 3</label>
-      time <input type="number" id="olp3_time" min="0" max="19.6" step="0.1"><span class="unit">s</span>
-      duty <input type="range" id="olp3_pct" min="0" max="100" step="0.1">
-      <input type="number" id="olp3_pct_n" min="0" max="100" step="0.1"><span class="unit">%</span></div>
+  <fieldset id="overload" disabled>
+    <legend>Protection</legend>
   </fieldset>
 
-  <fieldset id="flags" disabled>
+  <fieldset id="options" disabled>
     <legend>Options</legend>
-    <div class="row"><label>Lose PPM Protection</label>
-      <select id="loseppm">
-        <option value="keep">Keep Position</option>
-        <option value="neutral">Go Neutral Position</option>
-      </select></div>
-    <div class="row"><label>Inversion</label>
-      <input type="checkbox" id="inversion"></div>
   </fieldset>
 
-  <fieldset id="firmware" disabled>
-    <legend>Firmware Update</legend>
-    <p class="warn">⚠ Flashing firmware that does not match the exact servo model
-    can permanently brick it. Do not disconnect the servo or dongle while the
-    update is running.</p>
-    <div class="row"><label>Firmware file (.sfw)</label>
-      <input type="file" id="fwFile" accept=".sfw"></div>
-    <div class="row"><label></label>
-      <button id="btnUpload" class="ghost" disabled>Upload Firmware</button>
-      <progress id="fwProgress" value="0" max="1" style="display:none"></progress>
-      <span id="fwStatus" class="unit" style="width:auto"></span></div>
+  <fieldset id="advanced" disabled>
+    <legend>Advanced</legend>
+  </fieldset>
+
+  <fieldset id="config" disabled>
+    <legend>Config File</legend>
+    <div class="row"><label>Save to file (.svo)</label>
+      <button id="btnBackup" class="ghost">Save Backup</button></div>
+    <div class="row"><label for="cfgFile">Restore (.svo)</label>
+      <input type="file" id="cfgFile" accept=".svo">
+      <button id="btnRestore" class="ghost" disabled>Restore Backup</button></div>
   </fieldset>
 
   <details>
@@ -156,7 +114,9 @@
       <dt>PWM Power</dt>
       <dd>Maximum motor drive power, as a percentage. 100% gives full torque and
         speed; lowering it reduces current draw, heat and holding power.</dd>
-      <dt>Soft Start Level</dt>
+      <dt>Neutral</dt>
+      <dd>Fine trim of the center position.</dd>
+      <dt>Soft Start</dt>
       <dd>On power-up the servo ramps gently to its position instead of snapping
         to it. Higher level = slower, softer start. Useful when a model powers
         up with a control surface deflected.</dd>
@@ -168,15 +128,22 @@
       <dt>Lose PPM Protection</dt>
       <dd>Failsafe when the control signal is lost: <b>Keep Position</b> holds
         the last commanded position; <b>Go Neutral Position</b> returns the horn
-        to center.</dd>
+        to center; <b>Release</b> stops driving the motor.</dd>
       <dt>Inversion</dt>
       <dd>Reverses the servo's direction of rotation — use it instead of
         reversing the channel in the radio.</dd>
+      <dt>Radio Mode</dt>
+      <dd>Matches the servo to a radio's high-speed signal. Leave it on
+        <b>Normal</b> unless the receiver channel is set to that same mode:
+        with the wrong one the servo will not follow a standard signal.</dd>
+      <dt>Minimum Power / System Amplification</dt>
+      <dd>Control-loop tuning that the original software keeps in a hidden
+        window. Save a backup before changing either.</dd>
     </dl>
   </details>
 
   <details>
-    <summary>Raw parameter block</summary>
+    <summary>Raw config</summary>
     <p><code id="rawBlock">&mdash;</code></p>
   </details>
 </div>
@@ -187,18 +154,83 @@ const $ = id => document.getElementById(id);
 const statusEl = $("status");
 let ws = null, connected = false;
 
-// slider <-> number pairing
-const PAIRS = ["travel_r","travel_l","damping","sensitivity","pwm","soft_start",
-               "olp1_pct","olp2_pct","olp3_pct","neutral"];
-// fields per model layout (B53DHS: no OLP / LosePPM / Inversion — the
-// official app never writes them on this model)
-const B44_FIELDS = PAIRS.filter(k => k !== "neutral");
-const B53_FIELDS = ["travel_r","travel_l","damping","sensitivity","pwm","soft_start","neutral"];
-let layout = "";
-for (const k of PAIRS) {
-  const s = $(k), n = $(k + "_n");
-  s.addEventListener("input", () => n.value = s.value);
-  n.addEventListener("input", () => s.value = n.value);
+/* -- parameter controls, built from the schema the servo reports ---- */
+const GROUPS = ["motion","overload","options","advanced"];
+const FIELDSETS = [...GROUPS, "config"];
+let current = null;      // last description read from the servo
+let inputs = {};         // parameter name -> {get, set}
+
+function el(tag, props, ...children) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+}
+
+function paramRow(p) {
+  const id = "p_" + p.name;
+  const row = el("div", {className: "row"}, el("label", {htmlFor: id, textContent: p.label}));
+  let input;
+  if (p.kind === "bool") {
+    input = el("input", {type: "checkbox", id});
+    inputs[p.name] = {get: () => input.checked, set: v => { input.checked = v; }};
+    row.append(input);
+  } else if (p.kind === "enum") {
+    input = el("select", {id}, ...p.options.map(([value, textContent]) => el("option", {value, textContent})));
+    inputs[p.name] = {get: () => input.value, set: v => { input.value = v; }};
+    row.append(input);
+  } else if (p.kind === "text") {
+    input = el("input", {type: "text", id, maxLength: 8});
+    inputs[p.name] = {get: () => input.value.trim(), set: v => { input.value = v; }};
+    row.append(input);
+  } else {
+    const limits = {min: p.min, max: p.max, step: p.step};
+    input = el("input", {type: "number", id, ...limits});
+    const slider = el("input", {type: "range", ariaLabel: p.label, ...limits, disabled: p.readonly});
+    slider.addEventListener("input", () => { input.value = slider.value; });
+    input.addEventListener("input", () => { slider.value = input.value; });
+    inputs[p.name] = {
+      get: () => input.value === "" ? NaN : Number(input.value),
+      set: v => { input.value = v; slider.value = v; },
+    };
+    row.append(slider, input, el("span", {className: "unit", textContent: p.unit}));
+  }
+  input.disabled = p.readonly;
+  return row;
+}
+
+function applyParams(d) {
+  current = d;
+  inputs = {};
+  for (const g of GROUPS) {
+    const rows = d.schema.filter(p => p.group === g).map(paramRow);
+    $(g).replaceChildren($(g).querySelector("legend"), ...rows);
+    $(g).style.display = rows.length ? "" : "none";
+  }
+  for (const [name, v] of Object.entries(d.values)) inputs[name].set(v);
+  $("servoName").textContent = d.servo_name || "unknown";
+  $("modelName").textContent = `${d.family} series, firmware ${d.firmware}` + (d.date ? `, made ${d.date}` : "");
+  $("warnings").textContent = d.warnings.join(" ");
+  $("warnings").style.display = d.warnings.length ? "" : "none";
+  $("rawBlock").textContent = d.block;
+}
+
+// only what the user changed, so untouched settings keep their exact bytes
+function collectChanges() {
+  const changes = {};
+  for (const p of current.schema) {
+    if (p.readonly) continue;
+    const v = inputs[p.name].get();
+    if (v === current.values[p.name]) continue;
+    if (Number.isNaN(v)) throw new Error(p.label + " is empty");
+    changes[p.name] = v;
+  }
+  return changes;
+}
+
+function saveFile(name, bytes) {
+  const url = URL.createObjectURL(new Blob([bytes]));
+  el("a", {href: url, download: name}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function setStatus(text, cls) {
@@ -208,48 +240,21 @@ function setStatus(text, cls) {
 
 function setConnected(on) {
   connected = on;
-  for (const fs of ["controls","olp","flags","firmware"]) $(fs).disabled = !on;
+  for (const fs of FIELDSETS) $(fs).disabled = !on;
   $("btnRead").disabled = !on;
   $("btnWrite").disabled = !on;
-  $("btnUpload").disabled = !on || !$("fwFile").files.length;
+  $("btnRestore").disabled = !on || !$("cfgFile").files.length;
   $("btnConnect").textContent = on ? "Disconnect" : "Connect";
-  if (!on) { $("servoName").textContent = "—"; $("modelName").textContent = "—"; $("rawBlock").textContent = "—"; }
-}
-
-function applyParams(p) {
-  layout = p.layout || "";
-  const isB53 = layout === "b53dhs";
-  for (const k of PAIRS) if (p[k] !== undefined) { $(k).value = p[k]; $(k + "_n").value = p[k]; }
-  for (const k of ["olp1_time","olp2_time","olp3_time"]) if (p[k] !== undefined) $(k).value = p[k];
-  $("loseppm").value = p.loseppm || "keep";
-  $("inversion").checked = !!p.inversion;
-  // B53DHS damping is a 16-bit value (e.g. 415)
-  $("damping").max = isB53 ? 1024 : 255;
-  $("damping_n").max = isB53 ? 65535 : 255;
-  $("neutralRow").style.display = isB53 ? "" : "none";
-  $("nameRow").style.display = isB53 ? "" : "none";
-  $("b53note").style.display = isB53 ? "" : "none";
-  $("olp").style.display = isB53 ? "none" : "";
-  $("flags").style.display = isB53 ? "none" : "";
-  $("servoName").textContent = p.servo_name || "unknown";
-  $("modelName").textContent = p.model || "unknown";
-  if (isB53) $("servo_name").value = p.servo_name || "";
-  $("rawBlock").textContent = p.block || "—";
-}
-
-function collectParams() {
-  const p = {};
-  if (layout === "b53dhs") {
-    for (const k of B53_FIELDS) p[k] = parseFloat($(k).value);
-    p.name = $("servo_name").value;
-    return p;
+  if (!on) {
+    for (const id of ["servoName","modelName","rawBlock"]) $(id).textContent = "—";
+    $("warnings").style.display = "none";
   }
-  for (const k of B44_FIELDS) p[k] = parseFloat($(k).value);
-  for (const k of ["olp1_time","olp2_time","olp3_time"]) p[k] = parseFloat($(k).value);
-  p.loseppm = $("loseppm").value;
-  p.inversion = $("inversion").checked;
-  return p;
 }
+
+for (const [file, button] of [["cfgFile","btnRestore"]])
+  $(file).addEventListener("change", () => { $(button).disabled = !connected || !$(file).files.length; });
+
+const confirmRestore = f => confirm(`Write "${f.name}" to the servo?\n\nThis replaces every setting on it.`);
 
 function send(msg) {
   if (!ws || ws.readyState !== WebSocket.OPEN) { setStatus("no backend connection", "err"); return; }
@@ -268,58 +273,46 @@ function connectWs() {
     if (!r.ok) {
       setStatus("error: " + (r.error || "unknown"), "err");
       if (r.cmd === "connect") setConnected(false);
-      if (r.cmd === "fw_upload") fwDone("failed: " + (r.error || "unknown"));
-      return;
-    }
-    if (r.cmd === "fw_progress") {
-      $("fwProgress").value = r.sent / r.total;
-      $("fwStatus").textContent = `${r.sent}/${r.total}`;
       return;
     }
     if (r.params) applyParams(r.params);
     if (r.cmd === "connect") { setConnected(true); setStatus("connected", "ok"); }
     else if (r.cmd === "read") setStatus("read OK", "ok");
     else if (r.cmd === "write") setStatus("written to servo", "ok");
-    else if (r.cmd === "fw_upload") {
-      fwDone("done — power-cycle the servo");
-      setStatus(`firmware updated (${r.bytes} bytes, boot ${r.boot_version || "?"}) — power-cycle the servo`, "ok");
+    else if (r.cmd === "restore") setStatus("backup restored to servo", "ok");
+    else if (r.cmd === "backup") {
+      saveFile(r.name, Uint8Array.from(atob(r.data), c => c.charCodeAt(0)));
+      setStatus("backup saved as " + r.name, "ok");
     }
     else if (r.cmd === "disconnect") { setConnected(false); setStatus("disconnected"); }
   };
 }
 
+function sendFile(cmd, f) {
+  const reader = new FileReader();
+  // strip the "data:...;base64," prefix
+  reader.onload = () => send({cmd, name: f.name, data: String(reader.result).split(",")[1] || ""});
+  reader.readAsDataURL(f);
+}
+
 $("btnConnect").addEventListener("click", () => {
-  if (connected && ws) send({cmd: "disconnect"});
+  if (ws && ws.readyState === WebSocket.OPEN) send({cmd: connected ? "disconnect" : "connect"});
   else connectWs();
 });
 $("btnRead").addEventListener("click", () => send({cmd: "read"}));
-$("btnWrite").addEventListener("click", () => send({cmd: "write", params: collectParams()}));
-
-$("fwFile").addEventListener("change", () => {
-  $("btnUpload").disabled = !connected || !$("fwFile").files.length;
+$("btnWrite").addEventListener("click", () => {
+  let params;
+  try { params = collectChanges(); } catch (e) { setStatus("error: " + e.message, "err"); return; }
+  if (!Object.keys(params).length) { setStatus("nothing changed"); return; }
+  setStatus("writing… (the servo can take 20 s to save)");
+  send({cmd: "write", params});
 });
-
-function fwDone(text) {
-  $("fwProgress").style.display = "none";
-  $("fwStatus").textContent = text;
-  $("btnUpload").disabled = !connected || !$("fwFile").files.length;
-}
-
-$("btnUpload").addEventListener("click", () => {
-  const f = $("fwFile").files[0];
-  if (!f) return;
-  if (!confirm(`Flash "${f.name}" to the servo?\n\nOnly continue if this firmware matches the exact servo model — the wrong file can brick it.`)) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    // strip the "data:...;base64," prefix
-    const b64 = String(reader.result).split(",")[1] || "";
-    $("fwProgress").style.display = "";
-    $("fwProgress").value = 0;
-    $("fwStatus").textContent = "uploading…";
-    $("btnUpload").disabled = true;
-    send({cmd: "fw_upload", name: f.name, data: b64});
-  };
-  reader.readAsDataURL(f);
+$("btnBackup").addEventListener("click", () => send({cmd: "backup"}));
+$("btnRestore").addEventListener("click", () => {
+  const f = $("cfgFile").files[0];
+  if (!f || !confirmRestore(f)) return;
+  setStatus("writing… (the servo can take 20 s to save)");
+  sendFile("restore", f);
 });
 </script>
 </body>
